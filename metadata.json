@@ -1,0 +1,8 @@
+{
+  "name": "NETZ Social Manager",
+  "description": "Dedicated TikTok multi-account management platform (50+ accounts capacity) with official TikTok OAuth 2.0, account grouping, instant switching, video scheduling, analytics, comment inbox, token health monitoring, and AI Khmer captions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

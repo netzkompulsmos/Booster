@@ -1,0 +1,186 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated workspace operator profile with strict PII isolation.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "format": "email", "maxLength": 254 },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "role": { "type": "string", "enum": ["admin", "manager"] },
+        "activeAccountId": { "type": "string", "maxLength": 128 },
+        "seededSample": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "displayName", "photoURL", "role", "activeAccountId", "seededSample", "createdAt", "updatedAt"]
+    },
+    "AccountGroup": {
+      "title": "AccountGroup",
+      "description": "Business, client, or niche grouping for organizing TikTok accounts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "category": { "type": "string", "maxLength": 60 },
+        "color": { "type": "string", "maxLength": 24 },
+        "description": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "name", "category", "color", "description", "createdAt", "updatedAt"]
+    },
+    "SocialAccount": {
+      "title": "SocialAccount",
+      "description": "Connected TikTok account. Raw OAuth tokens stay encrypted on the server; Firestore stores only token fingerprints and metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "platform": { "type": "string", "enum": ["tiktok"] },
+        "accountType": { "type": "string", "enum": ["profile", "business"] },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "handle": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "externalId": { "type": "string", "maxLength": 128 },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "connectionMode": { "type": "string", "enum": ["oauth_live", "workspace_sandbox"] },
+        "healthStatus": { "type": "string", "enum": ["healthy", "expiring", "error", "disconnected"] },
+        "tokenFingerprint": { "type": "string", "maxLength": 128 },
+        "tokenExpiresAt": { "type": "string", "maxLength": 64 },
+        "lastSyncAt": { "type": "string", "maxLength": 64 },
+        "lastError": { "type": "string", "maxLength": 300 },
+        "apiQuotaUsed": { "type": "number" },
+        "followersCount": { "type": "number" },
+        "views30d": { "type": "number" },
+        "likes30d": { "type": "number" },
+        "engagementRate": { "type": "number" },
+        "publishingAuthorized": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "platform", "accountType", "displayName", "handle", "externalId",
+        "groupId", "connectionMode", "healthStatus", "tokenFingerprint", "tokenExpiresAt",
+        "lastSyncAt", "lastError", "apiQuotaUsed", "followersCount", "views30d",
+        "likes30d", "engagementRate", "publishingAuthorized", "createdAt", "updatedAt"
+      ]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "Scheduled TikTok video or photo carousel post with optional AI Khmer caption and retry metadata.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountHandle": { "type": "string", "maxLength": 80 },
+        "platform": { "type": "string", "enum": ["tiktok"] },
+        "groupId": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "caption": { "type": "string", "maxLength": 2200 },
+        "khmerCaption": { "type": "string", "maxLength": 2200 },
+        "mediaType": { "type": "string", "enum": ["video", "image", "carousel"] },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "scheduledFor": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "enum": ["draft", "scheduled", "queued", "published", "failed"] },
+        "retryCount": { "type": "number" },
+        "errorMessage": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "accountId", "accountHandle", "platform", "groupId", "title",
+        "caption", "khmerCaption", "mediaType", "mediaUrl", "scheduledFor",
+        "status", "retryCount", "errorMessage", "createdAt", "updatedAt"
+      ]
+    },
+    "CommentItem": {
+      "title": "CommentItem",
+      "description": "Centralized TikTok comment and reply record across connected TikTok accounts.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountHandle": { "type": "string", "maxLength": 80 },
+        "platform": { "type": "string", "enum": ["tiktok"] },
+        "postTitle": { "type": "string", "maxLength": 160 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "authorHandle": { "type": "string", "maxLength": 80 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "sentiment": { "type": "string", "enum": ["positive", "neutral", "question", "urgent"] },
+        "status": { "type": "string", "enum": ["open", "replied", "hidden"] },
+        "replyText": { "type": "string", "maxLength": 1000 },
+        "repliedAt": { "type": "string", "maxLength": 64 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "ownerId", "accountId", "accountHandle", "platform", "postTitle", "authorName",
+        "authorHandle", "body", "sentiment", "status", "replyText", "repliedAt",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "NotificationItem": {
+      "title": "NotificationItem",
+      "description": "Operational alert for TikTok publishing outcomes, OAuth expiry, API errors, and security events.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "accountId": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["publish_success", "publish_error", "oauth_expiry", "api_rate_limit", "security"] },
+        "severity": { "type": "string", "enum": ["info", "warning", "critical"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "accountId", "type", "severity", "title", "message", "read", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable security and operational audit trail entry.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "actorEmail": { "type": "string", "format": "email", "maxLength": 254 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "resourceType": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "resourceId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "actorEmail", "action", "resourceType", "resourceId", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private operator profile document isolated to owner or admin."
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/AccountGroup" },
+      "description": "TikTok account groups organized by business, brand, or niche."
+    },
+    "/socialAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/SocialAccount" },
+      "description": "Connected TikTok accounts (50+ scalable capacity)."
+    },
+    "/scheduledPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "Scheduled, queued, published, and failed TikTok posts."
+    },
+    "/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/CommentItem" },
+      "description": "Centralized TikTok comment inbox."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/NotificationItem" },
+      "description": "TikTok publishing, OAuth expiry, and API error alerts."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable append-only security and operations audit trail."
+    }
+  }
+}

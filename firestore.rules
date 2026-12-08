@@ -1,0 +1,428 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Pillar 3 & Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function incoming() {
+      return request.resource.data;
+    }
+    function existing() {
+      return resource.data;
+    }
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+    function isAdmin() {
+      return isVerifiedUser() && (
+        (request.auth.token.email == 'netzkompulsmos@gmail.com') ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprints (Pillar 2 - synchronized with firebase-blueprint.json)
+    function isValidPlatform(p) {
+      return p == 'tiktok';
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'activeAccountId', 'seededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'photoURL', 'role',
+          'activeAccountId', 'seededSample', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 254 &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.photoURL is string && data.photoURL.size() <= 500 &&
+        data.role in ['admin', 'manager'] &&
+        data.activeAccountId is string && data.activeAccountId.size() <= 128 &&
+        data.seededSample is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'category', 'color', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'name', 'category', 'color', 'description', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.category is string && data.category.size() <= 60 &&
+        data.color is string && data.color.size() <= 24 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSocialAccount(data) {
+      return data.keys().hasAll([
+          'ownerId', 'platform', 'accountType', 'displayName', 'handle', 'externalId',
+          'groupId', 'connectionMode', 'healthStatus', 'tokenFingerprint', 'tokenExpiresAt',
+          'lastSyncAt', 'lastError', 'apiQuotaUsed', 'followersCount', 'views30d',
+          'likes30d', 'engagementRate', 'publishingAuthorized', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'platform', 'accountType', 'displayName', 'handle', 'externalId',
+          'groupId', 'connectionMode', 'healthStatus', 'tokenFingerprint', 'tokenExpiresAt',
+          'lastSyncAt', 'lastError', 'apiQuotaUsed', 'followersCount', 'views30d',
+          'likes30d', 'engagementRate', 'publishingAuthorized', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidPlatform(data.platform) &&
+        data.accountType in ['profile', 'business'] &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.handle is string && data.handle.size() >= 1 && data.handle.size() <= 80 &&
+        data.externalId is string && data.externalId.size() <= 128 &&
+        data.groupId is string && data.groupId.size() <= 128 &&
+        data.connectionMode in ['oauth_live', 'workspace_sandbox'] &&
+        data.healthStatus in ['healthy', 'expiring', 'error', 'disconnected'] &&
+        data.tokenFingerprint is string && data.tokenFingerprint.size() <= 128 &&
+        data.tokenExpiresAt is string && data.tokenExpiresAt.size() <= 64 &&
+        data.lastSyncAt is string && data.lastSyncAt.size() <= 64 &&
+        data.lastError is string && data.lastError.size() <= 300 &&
+        data.apiQuotaUsed is number && data.apiQuotaUsed >= 0 && data.apiQuotaUsed <= 100 &&
+        data.followersCount is number && data.followersCount >= 0 &&
+        data.views30d is number && data.views30d >= 0 &&
+        data.likes30d is number && data.likes30d >= 0 &&
+        data.engagementRate is number && data.engagementRate >= 0 && data.engagementRate <= 100 &&
+        data.publishingAuthorized is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidScheduledPost(data) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'accountHandle', 'platform', 'groupId', 'title',
+          'caption', 'khmerCaption', 'mediaType', 'mediaUrl', 'scheduledFor',
+          'status', 'retryCount', 'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'accountHandle', 'platform', 'groupId', 'title',
+          'caption', 'khmerCaption', 'mediaType', 'mediaUrl', 'scheduledFor',
+          'status', 'retryCount', 'errorMessage', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.accountId) &&
+        data.accountHandle is string && data.accountHandle.size() <= 80 &&
+        isValidPlatform(data.platform) &&
+        data.groupId is string && data.groupId.size() <= 128 &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.caption is string && data.caption.size() <= 2200 &&
+        data.khmerCaption is string && data.khmerCaption.size() <= 2200 &&
+        data.mediaType in ['video', 'image', 'carousel'] &&
+        data.mediaUrl is string && data.mediaUrl.size() <= 500 &&
+        data.scheduledFor is string && data.scheduledFor.size() <= 64 &&
+        data.status in ['draft', 'scheduled', 'queued', 'published', 'failed'] &&
+        data.retryCount is number && data.retryCount >= 0 && data.retryCount <= 10 &&
+        data.errorMessage is string && data.errorMessage.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'accountHandle', 'platform', 'postTitle', 'authorName',
+          'authorHandle', 'body', 'sentiment', 'status', 'replyText', 'repliedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'accountHandle', 'platform', 'postTitle', 'authorName',
+          'authorHandle', 'body', 'sentiment', 'status', 'replyText', 'repliedAt',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        isValidId(data.accountId) &&
+        data.accountHandle is string && data.accountHandle.size() <= 80 &&
+        isValidPlatform(data.platform) &&
+        data.postTitle is string && data.postTitle.size() <= 160 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 80 &&
+        data.authorHandle is string && data.authorHandle.size() <= 80 &&
+        data.body is string && data.body.size() >= 1 && data.body.size() <= 1000 &&
+        data.sentiment in ['positive', 'neutral', 'question', 'urgent'] &&
+        data.status in ['open', 'replied', 'hidden'] &&
+        data.replyText is string && data.replyText.size() <= 1000 &&
+        data.repliedAt is string && data.repliedAt.size() <= 64 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll([
+          'ownerId', 'accountId', 'type', 'severity', 'title',
+          'message', 'read', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'accountId', 'type', 'severity', 'title',
+          'message', 'read', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.accountId is string && data.accountId.size() <= 128 &&
+        data.type in ['publish_success', 'publish_error', 'oauth_expiry', 'api_rate_limit', 'security'] &&
+        data.severity in ['info', 'warning', 'critical'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.message is string && data.message.size() >= 1 && data.message.size() <= 500 &&
+        data.read is bool &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+          'ownerId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ownerId', 'actorEmail', 'action', 'resourceType', 'resourceId', 'details', 'createdAt'
+        ]) &&
+        isValidId(data.ownerId) &&
+        data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254 &&
+        data.action is string && data.action.size() >= 1 && data.action.size() <= 80 &&
+        data.resourceType is string && data.resourceType.size() >= 1 && data.resourceType.size() <= 40 &&
+        data.resourceId is string && data.resourceId.size() <= 128 &&
+        data.details is string && data.details.size() <= 500 &&
+        data.createdAt is timestamp;
+    }
+
+    // Connectivity probe doc
+    match /test/connection {
+      allow get: if isSignedIn();
+      allow list, write: if false;
+    }
+
+    // Admin registry (read-only self check; managed externally)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && adminId == request.auth.uid;
+      allow list, write: if false;
+    }
+
+    // Users collection (Pillar 6: Strict PII Isolation)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (userId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        userId == request.auth.uid &&
+        incoming().uid == request.auth.uid &&
+        incoming().email == request.auth.token.email &&
+        incoming().role == (isAdmin() ? 'admin' : 'manager') &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(userId) &&
+        isValidUser(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            userId == request.auth.uid &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'photoURL', 'activeAccountId', 'seededSample', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Account Groups collection
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(groupId) &&
+        isValidGroup(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(groupId) &&
+        isValidGroup(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'category', 'color', 'description', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(groupId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Social Accounts collection (50+ unlimited capacity)
+    match /socialAccounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidSocialAccount(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          incoming().groupId == '' || (
+            isValidId(incoming().groupId) &&
+            existsAfter(/databases/$(database)/documents/groups/$(incoming().groupId)) &&
+            getAfter(/databases/$(database)/documents/groups/$(incoming().groupId)).data.ownerId == request.auth.uid
+          )
+        );
+      allow update: if isVerifiedUser() &&
+        isValidId(accountId) &&
+        isValidSocialAccount(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().platform == existing().platform &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid && (
+              // Action 1: Update account profile or group assignment
+              (
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'displayName', 'handle', 'groupId', 'accountType', 'updatedAt'
+                ]) && (
+                  incoming().groupId == '' || (
+                    isValidId(incoming().groupId) &&
+                    exists(/databases/$(database)/documents/groups/$(incoming().groupId)) &&
+                    get(/databases/$(database)/documents/groups/$(incoming().groupId)).data.ownerId == request.auth.uid
+                  )
+                )
+              ) ||
+              // Action 2: Refresh OAuth token metadata, health status, and analytics sync
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'connectionMode', 'healthStatus', 'tokenFingerprint', 'tokenExpiresAt',
+                'lastSyncAt', 'lastError', 'apiQuotaUsed', 'followersCount', 'views30d',
+                'likes30d', 'engagementRate', 'publishingAuthorized', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(accountId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Scheduled Posts collection
+    match /scheduledPosts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidScheduledPost(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/socialAccounts/$(incoming().accountId)) &&
+        getAfter(/databases/$(database)/documents/socialAccounts/$(incoming().accountId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(postId) &&
+        isValidScheduledPost(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().accountId == existing().accountId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'published' && (
+              // Action 1: Edit content or schedule timing
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'title', 'caption', 'khmerCaption', 'mediaType', 'mediaUrl',
+                'scheduledFor', 'status', 'updatedAt'
+              ]) ||
+              // Action 2: Queue / Retry / Publishing status transition
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'retryCount', 'errorMessage', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(postId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Centralized Comment Inbox collection
+    match /comments/{commentId} {
+      allow get: if isSignedIn() && isValidId(commentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(commentId) &&
+        isValidComment(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/socialAccounts/$(incoming().accountId)) &&
+        getAfter(/databases/$(database)/documents/socialAccounts/$(incoming().accountId)).data.ownerId == request.auth.uid;
+      allow update: if isVerifiedUser() &&
+        isValidId(commentId) &&
+        isValidComment(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().accountId == existing().accountId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid && (
+              // Action 1: Reply to comment
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'replyText', 'repliedAt', 'updatedAt'
+              ]) ||
+              // Action 2: Hide or reopen comment
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'status', 'updatedAt'
+              ])
+            )
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(commentId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Operational Notifications collection
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() &&
+        isValidId(notificationId) &&
+        isValidNotification(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+          )
+        );
+      allow delete: if isVerifiedUser() && isValidId(notificationId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // Immutable Security & Activity Audit Logs
+    match /auditLogs/{logId} {
+      allow get: if isSignedIn() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerifiedUser() &&
+        isValidId(logId) &&
+        isValidAuditLog(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().actorEmail == request.auth.token.email &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}
